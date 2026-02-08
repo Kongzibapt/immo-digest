@@ -1,0 +1,1 @@
+export { default } from "file:///Users/baptistemarty/Documents/immo-digest/node_modules/@nuxt/vite-builder/dist/vite-node-entry.mjs"

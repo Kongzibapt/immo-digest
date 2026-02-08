@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --pastel-bg: #f7f5ff;
+  --pastel-card: #fff7f0;
+  --pastel-accent: #c7f0e8;
+  --pastel-ink: #2a2a3b;
+  --pastel-subtle: #8a8aa6;
+  --pastel-border: #e7e2f2;
+}
+
+html, body, #__nuxt {
+  height: 100%;
+}
+
+body {
+  background: radial-gradient(circle at top, #fef6f6 0%, var(--pastel-bg) 50%, #f5fbff 100%);
+  color: var(--pastel-ink);
+  font-family: "Space Grotesk", "Trebuchet MS", sans-serif;
+}
+
+.container-card {
+  background: var(--pastel-card);
+  border: 1px solid var(--pastel-border);
+  box-shadow: 0 20px 60px rgba(120, 110, 170, 0.15);
+}
+
+.input {
+  @apply w-full rounded-2xl border border-[color:var(--pastel-border)] bg-white/80 px-4 py-3 text-lg outline-none ring-0 transition;
+}
+
+.input:focus {
+  border-color: #c9d6ff;
+  box-shadow: 0 0 0 4px rgba(201, 214, 255, 0.5);
+}
+
+.badge {
+  @apply inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide;
+  background: var(--pastel-accent);
+}
