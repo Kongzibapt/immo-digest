@@ -42,6 +42,7 @@ declare global {
   const deleteCookie: typeof import('../../node_modules/h3').deleteCookie
   const dynamicEventHandler: typeof import('../../node_modules/h3').dynamicEventHandler
   const eventHandler: typeof import('../../node_modules/h3').eventHandler
+  const fetchHtmlListings: typeof import('../../server/utils/fetchers').fetchHtmlListings
   const fetchRss: typeof import('../../server/utils/fetchers').fetchRss
   const fetchWithEvent: typeof import('../../node_modules/h3').fetchWithEvent
   const fromNodeMiddleware: typeof import('../../node_modules/h3').fromNodeMiddleware
@@ -75,6 +76,7 @@ declare global {
   const getValidatedRouterParams: typeof import('../../node_modules/h3').getValidatedRouterParams
   const handleCacheHeaders: typeof import('../../node_modules/h3').handleCacheHeaders
   const handleCors: typeof import('../../node_modules/h3').handleCors
+  const hashStringFNV1a: typeof import('../../server/utils/hash').hashStringFNV1a
   const isCorsOriginAllowed: typeof import('../../node_modules/h3').isCorsOriginAllowed
   const isError: typeof import('../../node_modules/h3').isError
   const isEvent: typeof import('../../node_modules/h3').isEvent
@@ -157,5 +159,6 @@ export { defineNitroErrorHandler } from 'nitropack/runtime/internal/error/utils'
 export { buildAssetsURL as __buildAssetsURL, publicAssetsURL as __publicAssetsURL } from '/Users/baptistemarty/Documents/immo-digest/node_modules/@nuxt/nitro-server/dist/runtime/utils/paths';
 export { defineAppConfig } from '/Users/baptistemarty/Documents/immo-digest/node_modules/@nuxt/nitro-server/dist/runtime/utils/config';
 export { buildDigestHtml } from '/Users/baptistemarty/Documents/immo-digest/server/utils/email';
-export { fetchRss } from '/Users/baptistemarty/Documents/immo-digest/server/utils/fetchers';
+export { fetchRss, fetchHtmlListings } from '/Users/baptistemarty/Documents/immo-digest/server/utils/fetchers';
+export { hashStringFNV1a } from '/Users/baptistemarty/Documents/immo-digest/server/utils/hash';
 export { getStore } from '/Users/baptistemarty/Documents/immo-digest/server/utils/store';

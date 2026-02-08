@@ -51,5 +51,5 @@ curl "http://localhost:3000/api/cron/digest?secret=change-me"
 ## Notes
 
 - Les filtres UI sont persistés côté client mais ne pilotent pas encore le cron (v1).
-- Les critères du cron sont codés en dur dans l'endpoint (PRICE_MAX=1200, M2_MIN=35).
+- Les critères du cron sont codés en dur dans l'endpoint (PRICE_MAX=300000, M2_MIN=45).
 - Les sources HTML sont mentionnées uniquement avec un TODO (pas de scraping headless).

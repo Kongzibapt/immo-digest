@@ -6,5 +6,8 @@ export type Listing = {
   priceEuro?: number
   surfaceM2?: number
   city?: string
+  address?: string
+  postalCode?: string
+  description?: string
   publishedAt?: string
 }

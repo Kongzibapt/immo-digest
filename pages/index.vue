@@ -8,8 +8,8 @@ type UiFilters = {
 
 const STORAGE_KEY = 'immo:filters'
 
-const priceMax = ref<number | null>(1200)
-const surfaceMin = ref<number | null>(35)
+const priceMax = ref<number | null>(300000)
+const surfaceMin = ref<number | null>(45)
 
 const saveFilters = () => {
   const payload: UiFilters = {
@@ -72,7 +72,7 @@ useHead({
               min="0"
               step="50"
               class="input"
-              placeholder="1200"
+              placeholder="300000"
             />
           </label>
 
@@ -84,7 +84,7 @@ useHead({
               min="0"
               step="1"
               class="input"
-              placeholder="35"
+              placeholder="45"
             />
           </label>
         </div>

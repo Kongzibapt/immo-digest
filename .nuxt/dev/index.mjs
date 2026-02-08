@@ -6,6 +6,7 @@ import nodeCrypto from 'node:crypto';
 import { parentPort, threadId } from 'node:worker_threads';
 import { escapeHtml } from 'file:///Users/baptistemarty/Documents/immo-digest/node_modules/@vue/shared/dist/shared.cjs.js';
 import { XMLParser } from 'file:///Users/baptistemarty/Documents/immo-digest/node_modules/fast-xml-parser/src/fxp.js';
+import * as cheerio from 'file:///Users/baptistemarty/Documents/immo-digest/node_modules/cheerio/dist/esm/index.js';
 import { createClient } from 'file:///Users/baptistemarty/Documents/immo-digest/node_modules/@vercel/kv/dist/index.js';
 import { createRenderer, getRequestDependencies, getPreloadLinks, getPrefetchLinks } from 'file:///Users/baptistemarty/Documents/immo-digest/node_modules/vue-bundle-renderer/dist/runtime.mjs';
 import { parseURL, withoutBase, joinURL, getQuery, withQuery, withTrailingSlash, decodePath, withLeadingSlash, withoutTrailingSlash, joinRelativeURL } from 'file:///Users/baptistemarty/Documents/immo-digest/node_modules/ufo/dist/index.mjs';
@@ -2943,19 +2944,79 @@ const styles$1 = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
   default: styles
 }, Symbol.toStringTag, { value: 'Module' }));
 
-const SEARCH_ZONE = {
-  label: "Paris intra-muros",
-  notes: "Ajuster la zone en fonction des besoins."
+const SEARCH = {
+  transaction: "buy",
+  filters: {
+    priceMaxEur: 3e5,
+    areaMinM2: 45
+  },
+  zone: {
+    city: "Nice",
+    postalCodes: ["06000", "06100", "06200", "06300"],
+    districts: [
+      { id: 15, name: "Lib\xE9ration", keywords: ["lib\xE9ration", "gare du sud"] },
+      { id: 17, name: "Carabacel", keywords: ["carabacel"] },
+      { id: 18, name: "Vernier", keywords: ["vernier"] },
+      { id: 19, name: "Le Piol", keywords: ["le piol", "piol"] },
+      {
+        id: 22,
+        name: "M\xE9decin",
+        keywords: ["jean m\xE9decin", "medecin", "massena", "durandy"]
+      },
+      { id: 23, name: "Thiers", keywords: ["thiers", "gare", "avenue thiers"] },
+      {
+        id: 24,
+        name: "Rue de France",
+        keywords: ["rue de france", "promenade des anglais"]
+      },
+      { id: 25, name: "Gambetta", keywords: ["gambetta"] },
+      {
+        name: "Carr\xE9 d'Or",
+        keywords: [
+          "carr\xE9 d'or",
+          "carre d'or",
+          "carre dor",
+          "carr\xE9 dor",
+          "place massena",
+          "massena"
+        ]
+      },
+      {
+        name: "Musiciens",
+        keywords: ["musiciens", "quartier des musiciens", "rossini", "verdi", "gounod"]
+      },
+      {
+        name: "Fleurs",
+        keywords: [
+          "fleurs",
+          "rue des fleurs",
+          "boulevard francois grosso",
+          "fran\xE7ois grosso",
+          "grosso"
+        ]
+      }
+    ]
+  },
+  sources: [
+    {
+      id: "foncia-nice-html",
+      name: "Foncia (Nice) \u2014 exemple HTML",
+      type: "html",
+      url: "https://fr.foncia.com/achat/nice-06",
+      strategy: "foncia"
+    }
+    // TODO: Ajouter d’autres agences via RSS / sitemap / HTML.
+  ]
 };
-const SOURCES = [
-  {
-    id: "example-rss",
-    label: "Exemple RSS",
-    type: "rss",
-    url: "https://example.com/listings.rss"
+
+const hashStringFNV1a = (input) => {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = hash * 16777619 >>> 0;
   }
-  // TODO: Ajouter d’autres agences RSS ou HTML (pas de scraping headless).
-];
+  return hash.toString(16).padStart(8, "0");
+};
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -2981,6 +3042,13 @@ const extractSurface = (text) => {
   const surfaceMatch = (_a = text.match(/(\d[\d\s.,]*)\s?m²/)) == null ? void 0 : _a[1];
   return parseNumber(surfaceMatch);
 };
+const normalizeWhitespace = (value) => value == null ? void 0 : value.replace(/\s+/g, " ").trim();
+const buildListingId = (sourceId, rawId, url) => {
+  const stable = rawId || url || "";
+  if (!stable) return `${sourceId}:${hashStringFNV1a(`${sourceId}:${Date.now()}`)}`;
+  const hashed = rawId ? rawId.toString() : hashStringFNV1a(stable);
+  return `${sourceId}:${hashed}`;
+};
 const fetchRss = async (sourceId, url) => {
   var _a, _b, _c;
   const xml = await $fetch(url, { method: "GET" });
@@ -2992,22 +3060,105 @@ const fetchRss = async (sourceId, url) => {
     const title = (_b2 = (_a2 = item == null ? void 0 : item.title) == null ? void 0 : _a2.toString()) == null ? void 0 : _b2.trim();
     const link = (_d = (_c2 = item == null ? void 0 : item.link) == null ? void 0 : _c2.toString()) == null ? void 0 : _d.trim();
     const guid = ((_e = item == null ? void 0 : item.guid) == null ? void 0 : _e["#text"]) || ((_f = item == null ? void 0 : item.guid) == null ? void 0 : _f.toString());
-    const id = guid || link;
-    if (!title || !link || !id) return null;
+    if (!title || !link) return null;
     const description = (_g = item == null ? void 0 : item.description) == null ? void 0 : _g.toString();
     const priceEuro = (_h = extractPrice(title)) != null ? _h : extractPrice(description);
     const surfaceM2 = (_i = extractSurface(title)) != null ? _i : extractSurface(description);
     return {
-      id: `${sourceId}:${id}`,
+      id: buildListingId(sourceId, guid, link),
       title,
       url: link,
       sourceId,
       priceEuro,
       surfaceM2,
-      city: void 0,
+      description,
       publishedAt: (_j = item == null ? void 0 : item.pubDate) == null ? void 0 : _j.toString()
     };
   }).filter(Boolean);
+};
+const buildListingFromHtml = (sourceId, payload) => {
+  const url = payload.url;
+  const id = buildListingId(sourceId, payload.id, url);
+  if (!payload.title || !url) return null;
+  return {
+    id,
+    title: payload.title,
+    url,
+    sourceId,
+    priceEuro: payload.priceEuro,
+    surfaceM2: payload.surfaceM2,
+    city: payload.city,
+    address: payload.address,
+    postalCode: payload.postalCode,
+    description: payload.description,
+    publishedAt: payload.publishedAt
+  };
+};
+const extractWithFonciaStrategy = (html, sourceId, sourceUrl) => {
+  const $ = cheerio.load(html);
+  const listings = [];
+  const candidates = [
+    '[data-testid="listing-card"]',
+    '[data-testid="product-card"]',
+    "article",
+    ".listing-card",
+    ".search-result"
+  ];
+  let nodes = $(candidates.join(", "));
+  if (!nodes.length) {
+    nodes = $('a[href*="/achat/"]');
+  }
+  nodes.each((_, element) => {
+    const node = $(element);
+    const linkNode = node.is("a") ? node : node.find("a").first();
+    const href = linkNode.attr("href");
+    if (!href) return;
+    const absoluteUrl = href.startsWith("http") ? href : new URL(href, sourceUrl).toString();
+    const title = normalizeWhitespace(node.find("h2, h3, .title, .card-title").first().text()) || normalizeWhitespace(linkNode.text());
+    if (!title) return;
+    const description = normalizeWhitespace(node.find("p, .description").first().text());
+    const detailsText = normalizeWhitespace(node.text());
+    const priceEuro = extractPrice(detailsText);
+    const surfaceM2 = extractSurface(detailsText);
+    const address = normalizeWhitespace(node.find('[class*="address"], .location').first().text());
+    const listing = buildListingFromHtml(sourceId, {
+      title,
+      url: absoluteUrl,
+      description,
+      priceEuro,
+      surfaceM2,
+      address
+    });
+    if (listing) listings.push(listing);
+  });
+  return listings;
+};
+const HTML_STRATEGIES = {
+  foncia: extractWithFonciaStrategy
+};
+const fetchHtmlListings = async (source) => {
+  var _a;
+  const strategy = source.strategy ? HTML_STRATEGIES[source.strategy] : void 0;
+  if (!strategy) {
+    console.warn(`[fetchHtmlListings] Unknown strategy: ${(_a = source.strategy) != null ? _a : "none"}`);
+    return [];
+  }
+  try {
+    const html = await $fetch(source.url, {
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8"
+      },
+      retry: 2,
+      retryDelay: 500
+    });
+    return strategy(html, source.id, source.url);
+  } catch (error) {
+    console.warn("[fetchHtmlListings] failed", source.url, error);
+    return [];
+  }
 };
 
 const buildDigestHtml = (listings, zoneLabel) => {
@@ -3086,8 +3237,13 @@ const getStore = () => {
   return new MemoryStore();
 };
 
-const PRICE_MAX = 1200;
-const M2_MIN = 35;
+const normalizeText = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const matchesDistrict = (text) => {
+  const normalized = normalizeText(text);
+  return SEARCH.zone.districts.some(
+    (district) => district.keywords.some((keyword) => normalized.includes(normalizeText(keyword)))
+  );
+};
 const digest_get = defineEventHandler(async (event) => {
   const runtimeConfig = useRuntimeConfig();
   const query = getQuery$1(event);
@@ -3099,18 +3255,54 @@ const digest_get = defineEventHandler(async (event) => {
   const store = getStore();
   const collected = [];
   try {
-    for (const source of SOURCES) {
+    for (const source of SEARCH.sources) {
       if (source.type === "rss") {
         const listings = await fetchRss(source.id, source.url);
         collected.push(...listings);
         continue;
       }
-      console.warn(`[cron] Source HTML non support\xE9e: ${source.id}. TODO.`);
+      if (source.type === "html") {
+        const listings = await fetchHtmlListings({
+          id: source.id,
+          url: source.url,
+          strategy: source.strategy
+        });
+        collected.push(...listings);
+        continue;
+      }
+      console.warn(`[cron] Source non support\xE9e: ${source.id}. TODO.`);
     }
     const filtered = collected.filter((listing) => {
-      const priceOk = listing.priceEuro ? listing.priceEuro <= PRICE_MAX : true;
-      const surfaceOk = listing.surfaceM2 ? listing.surfaceM2 >= M2_MIN : true;
-      return priceOk && surfaceOk;
+      var _a;
+      const postalCode = (_a = listing.postalCode) == null ? void 0 : _a.trim();
+      const okPostal = postalCode ? SEARCH.zone.postalCodes.includes(postalCode) : true;
+      const textBlob = [
+        listing.title,
+        listing.address,
+        listing.description,
+        listing.city,
+        listing.postalCode
+      ].filter(Boolean).join(" ");
+      const okDistrict = matchesDistrict(textBlob);
+      if (!okDistrict && okPostal) {
+        const normalized = normalizeText(textBlob);
+        if (normalized.includes("nice")) {
+          console.debug("[cron] Listing sans district match\xE9, \xE0 analyser", listing.url);
+        }
+      }
+      let okPrice = true;
+      if (typeof listing.priceEuro === "number") {
+        okPrice = listing.priceEuro <= SEARCH.filters.priceMaxEur;
+      } else {
+        console.warn("[cron] Listing sans prix", listing.url);
+      }
+      let okM2 = true;
+      if (typeof listing.surfaceM2 === "number") {
+        okM2 = listing.surfaceM2 >= SEARCH.filters.areaMinM2;
+      } else {
+        console.warn("[cron] Listing sans surface", listing.url);
+      }
+      return okPostal && okDistrict && okPrice && okM2;
     });
     const deduped = [];
     for (const listing of filtered) {
@@ -3125,7 +3317,7 @@ const digest_get = defineEventHandler(async (event) => {
         filtered: filtered.length
       };
     }
-    const html = buildDigestHtml(deduped, SEARCH_ZONE.label);
+    const html = buildDigestHtml(deduped, `${SEARCH.zone.city} \xB7 ${SEARCH.transaction}`);
     if (!runtimeConfig.resendApiKey || !runtimeConfig.mailFrom || !runtimeConfig.mailTo) {
       throw new Error("Missing mail configuration");
     }
